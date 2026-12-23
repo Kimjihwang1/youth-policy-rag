@@ -35,9 +35,13 @@ class Person:
     jobs: list[str] = field(default_factory=list)  # '미취업자', '학생' 등 해당하는 것 모두
 
 
+def today_kst() -> date:
+    return datetime.now(KST).date()
+
+
 def build_where(person: Person, today: date | None = None) -> tuple[str, dict]:
     """(SQL 조건문, 값)을 만든다. 값은 따로 넘겨서 SQL 인젝션을 막는다."""
-    params: dict = {"today": today or datetime.now(KST).date()}
+    params: dict = {"today": today or today_kst()}
 
     # 1) 마감된 정책은 뺀다. 마감일을 모르면(NULL) 남긴다.
     rules = ["NOT closed", "(apply_end IS NULL OR apply_end >= %(today)s)"]

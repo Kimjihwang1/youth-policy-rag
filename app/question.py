@@ -12,9 +12,8 @@ from openai import OpenAI
 from pydantic import BaseModel, Field
 
 from app.filter import Person
+from app.llm import ask
 from app.regions import SIDO, SIGUNGU
-
-MODEL = "gpt-6-luna"
 
 Sido = Literal[tuple(dict.fromkeys(SIDO.values()))]
 Job = Literal[
@@ -22,6 +21,9 @@ Job = Literal[
 ]
 
 PROMPT = """너는 청년 지원 정책 검색 서비스에서 질문을 정리하는 역할이다.
+
+- wants_policy: 받을 수 있는 지원이나 도움을 찾는 질문이면 true. 형편이 어렵다는 하소연도 true.
+  인사, 잡담, 지식 질문, 글을 써 달라는 등 다른 부탁이면 false.
 
 조건 (질문에 나온 것만 적고, 추측하지 않는다. 없으면 null이나 빈 목록)
 - age: 만 나이로 보고 숫자만. '20대'처럼 정확하지 않으면 null.
@@ -33,12 +35,14 @@ PROMPT = """너는 청년 지원 정책 검색 서비스에서 질문을 정리�
 검색어
 - keywords: 정부 공고의 제목이나 본문에 실제로 쓰일 만한 짧은 낱말 3~6개. 일상말은 공고에서 쓰는 말로
   바꾼다. (방세 -> 월세, 임차료 / 복비 -> 중개보수) 중요한 것부터 쓴다.
+  그 비용을 대신 내 주거나 빌려줄 만한 제도의 이름을 알면 그것도 1~2개 넣는다. (학원비 -> 내일배움카드)
   '지원', '정책', '청년', 지역 이름처럼 어디에나 나오는 말은 넣지 않는다.
 - search_text: 찾는 정책을 공고 제목처럼 쓴 짧은 문장 하나. 예: '청년 월세 및 임차료 지원'
 - 무엇을 원하는지 말하지 않았으면, 그 사람의 처지에 맞는 것으로 쓴다. 취준생이면 구직, 취업, 자격증 등."""
 
 
 class Understood(BaseModel):
+    wants_policy: bool
     age: int | None
     sido: Sido | None
     sigungu: str | None
@@ -48,18 +52,10 @@ class Understood(BaseModel):
 
 
 def understand(client: OpenAI, question: str) -> tuple[Person, list[str], str]:
-    """(조건, 검색어 목록, 벡터 검색용 문장)"""
-    response = client.responses.parse(
-        model=MODEL,
-        reasoning={"effort": "none"},  # 간단한 정리라서 오래 생각하게 하지 않는다
-        store=False,  # 사용자의 질문을 OpenAI에 남기지 않는다
-        input=[{"role": "system", "content": PROMPT}, {"role": "user", "content": question}],
-        text_format=Understood,
-    )
-    result = response.output_parsed
-    if result is None:
-        raise ValueError("질문을 이해하지 못했습니다.")
-    return to_person(result), result.keywords, result.search_text
+    """(조건, 검색어 목록, 벡터 검색용 문장). 정책을 찾는 질문이 아니면 검색어가 빈 목록이다."""
+    result = ask(client, PROMPT, question, Understood)
+    keywords = result.keywords if result.wants_policy else []
+    return to_person(result), keywords, result.search_text
 
 
 def to_person(result: Understood) -> Person:

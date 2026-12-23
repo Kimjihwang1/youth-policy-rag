@@ -9,7 +9,7 @@ from app.question import Understood, to_person, understand
 
 
 def answer(**changes) -> Understood:
-    base = {"age": 28, "sido": "인천", "sigungu": "미추홀구", "jobs": ["미취업자"]}
+    base = {"wants_policy": True, "age": 28, "sido": "인천", "sigungu": "미추홀구", "jobs": ["미취업자"]}
     return Understood(**base | {"keywords": ["월세"], "search_text": "월세 지원"} | changes)
 
 
@@ -36,6 +36,11 @@ def test_조건과_검색어를_돌려준다():
     person, keywords, text = understand(fake_client(answer()), "방세가 힘들어")
     assert person == Person(age=28, region="인천 미추홀구", jobs=["미취업자"])
     assert (keywords, text) == (["월세"], "월세 지원")
+
+
+def test_정책을_찾는_질문이_아니면_검색어를_비운다():
+    _, keywords, _ = understand(fake_client(answer(wants_policy=False)), "시 한 편 써 줘")
+    assert keywords == []
 
 
 def test_AI가_대답하지_못하면_오류를_낸다():
