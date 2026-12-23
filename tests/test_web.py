@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app import web
 from app.answer import Answer, Item
+from app.db import connect, init_schema
 from app.filter import Person
 
 ITEM = Item("gov24:1", "월세 지원", "인천광역시", "월 20만원을 받아요.", "월 최대 20만원", "상시", "https://real", "정부24")
@@ -79,5 +80,7 @@ def test_중간에_오류가_나도_자세한_내용과_질문을_드러내지_�
 
 
 def test_화면과_공고_정보를_보낸다(browser):
+    with connect() as conn:
+        init_schema(conn)  # 처음 받아 DB가 비어 있어도 테스트가 되게
     assert "청년 지원 정책 찾기" in browser.get("/").text
     assert set(browser.get("/api/info").json()) == {"policies", "collected"}
