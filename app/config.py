@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     # SecretStr은 print해도 ****로 나와서 키가 로그에 새지 않는다.
     data_go_kr_api_key: SecretStr = SecretStr("")
     youthcenter_api_key: SecretStr = SecretStr("")
+    openai_api_key: SecretStr = SecretStr("")
     database_url: str = "postgresql://youth:youth@127.0.0.1:5432/youth_policy"
 
 

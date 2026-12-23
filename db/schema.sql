@@ -31,3 +31,13 @@ CREATE TABLE IF NOT EXISTS policies (
 
     PRIMARY KEY (source, source_id)
 );
+
+-- 벡터 검색용 데이터. policies를 다시 만들어도 돈 들여 만든 것이 지워지지 않게 따로 둔다.
+CREATE TABLE IF NOT EXISTS policy_embeddings (
+    source          TEXT NOT NULL,
+    source_id       TEXT NOT NULL,
+    text_hash       TEXT NOT NULL,          -- 글이 바뀌었는지 확인하는 지문
+    embedding       vector(1536) NOT NULL,
+
+    PRIMARY KEY (source, source_id)
+);
