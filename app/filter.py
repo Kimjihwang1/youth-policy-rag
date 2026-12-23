@@ -7,7 +7,7 @@
 """
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 
 import psycopg
@@ -16,14 +16,23 @@ from app.db import connect
 from app.regions import NATIONWIDE
 
 KST = timezone(timedelta(hours=9))
-BUSINESS_JOBS = ("자영업자", "창업자")
+BUSINESS_JOBS = {"자영업자", "창업자"}
+
+# 상태는 칼같이 나뉘지 않는다. 알바생은 '재직자' 대상인 체불임금 지원을 받을 수 있고,
+# 짧게 일하는 사람이나 학생을 '미취업자'로 보는 정책도 많다. 그래서 이런 정책은 빼지 않는다.
+ALSO_CHECK = {
+    "단기근로자": ["재직자", "미취업자"],
+    "일용근로자": ["재직자", "미취업자"],
+    "프리랜서": ["재직자", "미취업자"],
+    "학생": ["미취업자"],
+}
 
 
 @dataclass
 class Person:
     age: int | None = None
     region: str | None = None  # '인천' 또는 '인천 미추홀구'
-    job: str | None = None  # '미취업자', '재직자' 등 job_statuses에 있는 이름
+    jobs: list[str] = field(default_factory=list)  # '미취업자', '학생' 등 해당하는 것 모두
 
 
 def build_where(person: Person, today: date | None = None) -> tuple[str, dict]:
@@ -34,7 +43,7 @@ def build_where(person: Person, today: date | None = None) -> tuple[str, dict]:
     rules = ["NOT closed", "(apply_end IS NULL OR apply_end >= %(today)s)"]
 
     # 2) 회사나 단체만 받는 지원은 뺀다. 자영업자와 창업자에게는 소상공인 지원을 남긴다.
-    audience = ["개인", "가구"] + (["소상공인"] if person.job in BUSINESS_JOBS else [])
+    audience = ["개인", "가구"] + (["소상공인"] if set(person.jobs) & BUSINESS_JOBS else [])
     params["audience"] = audience
     rules.append("(audience = '{}' OR audience && %(audience)s::text[])")
 
@@ -55,9 +64,9 @@ def build_where(person: Person, today: date | None = None) -> tuple[str, dict]:
         rules.append(rule)
 
     # 5) 취업 상태
-    if person.job:
-        params["job"] = person.job
-        rules.append("(job_statuses = '{}' OR %(job)s = ANY(job_statuses))")
+    if person.jobs:
+        params["jobs"] = [j for job in person.jobs for j in [job, *ALSO_CHECK.get(job, [])]]
+        rules.append("(job_statuses = '{}' OR job_statuses && %(jobs)s::text[])")
 
     return "\n  AND ".join(rules), params
 
@@ -75,7 +84,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--age", type=int)
     parser.add_argument("--region")
-    parser.add_argument("--job")
+    parser.add_argument("--job", action="append", default=[], help="여러 번 쓸 수 있다")
     args = parser.parse_args()
     with connect() as conn:
         total = conn.execute("SELECT count(*) FROM policies").fetchone()[0]

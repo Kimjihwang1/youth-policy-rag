@@ -9,7 +9,7 @@ from app.filter import Person, find_policies
 from app.normalize import normalize_youthcenter
 
 TODAY = date(2026, 12, 24)
-ME = Person(age=28, region="인천 미추홀구", job="미취업자")
+ME = Person(age=28, region="인천 미추홀구", jobs=["미취업자"])
 
 
 @pytest.fixture
@@ -71,4 +71,17 @@ def test_시도까지만_알면_그_안의_시군구를_남긴다(conn):
 
 
 def test_자영업자는_소상공인_지원을_본다(conn):
-    assert is_found(conn, Person(job="자영업자"), audience=["소상공인"])
+    assert is_found(conn, Person(jobs=["자영업자"]), audience=["소상공인"])
+
+
+def test_상태가_여러_개면_하나만_맞아도_된다(conn):
+    person = Person(jobs=["자영업자", "농어업인"])
+    assert is_found(conn, person, job_statuses=["농어업인"])
+    assert not is_found(conn, person, job_statuses=["재직자"])
+
+
+def test_알바생에게_재직자와_미취업자_정책을_빼지_않는다(conn):
+    part_timer = Person(jobs=["단기근로자"])
+    assert is_found(conn, part_timer, job_statuses=["재직자"])
+    assert is_found(conn, part_timer, job_statuses=["미취업자"])
+    assert not is_found(conn, part_timer, job_statuses=["농어업인"])
