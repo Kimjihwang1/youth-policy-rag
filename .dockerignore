@@ -1,0 +1,6 @@
+# 필요한 것만 넣는다. .env와 받아 둔 데이터가 섞여 들어가지 않는다.
+*
+!app
+!db
+!requirements.txt
+**/__pycache__

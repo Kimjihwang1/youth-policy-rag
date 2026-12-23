@@ -24,7 +24,8 @@ ON CONFLICT (source, source_id) DO UPDATE SET
 
 
 def connect() -> psycopg.Connection:
-    return psycopg.connect(settings.database_url, connect_timeout=5)
+    # 배포한 DB는 5분 쉬면 잠들어서, 깨어날 시간을 준다
+    return psycopg.connect(settings.database_url, connect_timeout=15)
 
 
 def init_schema(conn: psycopg.Connection) -> None:

@@ -4,6 +4,3 @@ openai>=3.8
 psycopg[binary]>=3.2
 pydantic-settings>=2.6
 uvicorn>=0.58
-
-# dev
-pytest>=9.0

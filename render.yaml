@@ -1,0 +1,13 @@
+# Render에 올리는 설정. 비밀 값은 여기에 적지 않고 Render 화면에서 넣는다(sync: false).
+services:
+  - type: web
+    name: youth-policy-rag
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
