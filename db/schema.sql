@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS policies (
     condition_codes TEXT[] NOT NULL DEFAULT '{}',  -- 원본의 조건 코드. 예: {JA0201,JA0327}
 
     raw             JSONB NOT NULL,         -- 원본 응답 전체
-    collected_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    collected_at    TIMESTAMPTZ NOT NULL DEFAULT now(),  -- 사이트에서 받은 시각
 
     PRIMARY KEY (source, source_id)
 );
@@ -40,4 +40,10 @@ CREATE TABLE IF NOT EXISTS policy_embeddings (
     embedding       vector(1536) NOT NULL,
 
     PRIMARY KEY (source, source_id)
+);
+
+-- 하루에 받은 질문 수. OpenAI 비용이 끝없이 나가지 않게 막는 데 쓴다. 질문 내용은 저장하지 않는다.
+CREATE TABLE IF NOT EXISTS daily_usage (
+    day             DATE PRIMARY KEY,
+    questions       INTEGER NOT NULL
 );

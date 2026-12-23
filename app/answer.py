@@ -5,11 +5,13 @@
 AI는 어느 공고가 맞는지 고르고 설명만 한다. 그 말을 그대로 믿지 않고 코드가 확인한다.
 - 근거 문장이 실제 공고에 없으면 그 정책은 버린다.
 - 설명에 공고에 없는 숫자가 있으면 설명을 버리고 공고의 요약을 쓴다.
+- 물건이나 여행처럼 꼭 필요하지 않은 일에는 대출을 참고용으로도 보여 주지 않는다.
 - 링크, 신청 기간, 운영 기관은 AI를 거치지 않고 DB에서 꺼낸다.
 """
 
 import argparse
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
@@ -20,7 +22,7 @@ from pydantic import BaseModel
 
 from app.db import connect
 from app.embed import embed, make_client
-from app.filter import Person, today_kst
+from app.filter import Person, count_policies, today_kst
 from app.llm import ask
 from app.question import understand
 from app.regions import NATIONWIDE
@@ -35,6 +37,14 @@ FIELDS = {
     "title": "제목", "org_name": "운영 기관", "summary": "요약", "target": "지원 대상",
     "criteria": "선정 기준", "benefit": "지원 내용", "how_to_apply": "신청 방법", "deadline": "신청 기간",
 }
+
+LOAN = re.compile("대출|융자|햇살론")
+# 질문에 이런 말이 있을 때만 대출을 참고용으로 보여 준다
+NEEDS_MONEY = re.compile(
+    "대출|융자|(돈|자금|비용|비를).{0,5}빌|빚|이자|신용|생활비|생계|월세|전세|보증금|방세|주거|집세"
+    "|병원|의료|치료|수술|입원|약값|학비|등록금|학자금|양육|창업|사업|가게|장사|농사"
+)
+BUSINESS_JOBS = {"자영업자", "창업자", "농어업인"}
 
 NOT_FOUND = "지금 신청할 수 있는 정책 중에서는 맞는 것을 찾지 못했어요."
 RELATED = NOT_FOUND + " 대신 참고할 만한 정책이 있어요."
@@ -108,16 +118,31 @@ class Answer:
 
 
 def answer(client: OpenAI, conn: psycopg.Connection, question: str, today: date | None = None) -> Answer:
+    *_, result = answer_steps(client, conn, question, today)
+    return result
+
+
+def answer_steps(
+    client: OpenAI, conn: psycopg.Connection, question: str, today: date | None = None
+) -> Iterator[str | Answer]:
+    """답을 만드는 동안 지금 하는 일을 한 문장씩 내놓고, 마지막에 답을 내놓는다."""
     today = today or today_kst()
+    yield "질문 읽기"
     person, keywords, search_text = understand(client, question)
     if not keywords:
-        return Answer(NEED_MORE, person)
+        yield Answer(NEED_MORE, person)
+        return
 
+    yield f"질문에서 찾은 조건: {describe(person)}"
+    total, left = count_policies(conn, person, today)
+    yield f"공고 {total:,}개에서 마감됐거나 조건이 안 맞는 것 빼기: {left:,}개 남음"
     vectors, _ = embed(client, [search_text or question])
     policies = search(conn, person, keywords, vectors[0], limit=READ, today=today)
     if not policies:
-        return Answer(NOT_FOUND, person)
+        yield Answer(NOT_FOUND, person)
+        return
 
+    yield f"질문과 가까운 공고 {len(policies)}개 읽기"
     text = f"오늘: {today}\n질문: {question}\n\n" + "\n\n".join(
         f"[공고 {n}]\n{notice(policy)}" for n, policy in enumerate(policies, start=1)
     )
@@ -125,11 +150,17 @@ def answer(client: OpenAI, conn: psycopg.Connection, question: str, today: date 
     chosen = choose(policies, reviews, "직접")[:SHOW]
     exact = bool(chosen)
     if not exact:
-        chosen = choose(policies, reviews, "간접")[:SHOW_RELATED]
+        related = choose(policies, reviews, "간접")
+        chosen = [pair for pair in related if may_show(pair[0], question, person)][:SHOW_RELATED]
     items = [make_item(conn, policy, review, question, today) for policy, review in chosen]
     items.sort(key=lambda item: item.maybe_closed)  # 마감됐을지 모르는 것은 뒤로
     message = f"맞을 만한 정책을 {len(items)}개 찾았어요." if exact else RELATED if items else NOT_FOUND
-    return Answer(message + ask_more(person), person, exact, items)
+    yield Answer(message + ask_more(person), person, exact, items)
+
+
+def describe(person: Person) -> str:
+    parts = [f"{person.age}살" if person.age is not None else None, person.region, *person.jobs]
+    return ", ".join(part for part in parts if part) or "없음"
 
 
 def notice(policy: dict) -> str:
@@ -148,6 +179,12 @@ def choose(policies: list[dict], reviews: list[Review], helps: str) -> list[tupl
         if is_quoted(review.evidence, notice(policy)):
             chosen.append((policy, review))
     return chosen
+
+
+def may_show(policy: dict, question: str, person: Person) -> bool:
+    """참고용으로 보여 줘도 되는가. AI에게도 같은 지시를 하지만 어길 때가 많아서 코드로 막는다."""
+    is_loan = LOAN.search(f"{policy['title']} {policy['summary']}")
+    return not is_loan or bool(NEEDS_MONEY.search(question)) or bool(set(person.jobs) & BUSINESS_JOBS)
 
 
 def is_quoted(evidence: str, text: str) -> bool:

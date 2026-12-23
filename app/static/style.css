@@ -1,0 +1,106 @@
+:root {
+  color-scheme: light dark;
+  --page: #f3f5f3;
+  --paper: #ffffff;
+  --ink: #17231e;
+  --muted: #59675f;
+  --line: #d3dbd5;
+  --main: #185c4a;
+  --on-main: #ffffff;
+  --marker: #e6f58a;   /* 형광펜: 공고 원문에만 쓴다 */
+  --on-marker: #17231e;
+  --warn: #9a3d12;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #121815;
+    --paper: #1b2420;
+    --ink: #e8eeea;
+    --muted: #a0afa7;
+    --line: #35423b;
+    --main: #7fd1b6;
+    --on-main: #10201a;
+    --marker: #4c561c;
+    --on-marker: #f4f8d8;
+    --warn: #f2a27c;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.65 Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+main, footer { max-width: 43rem; margin: 0 auto; padding: 0 1.25rem; }
+main { padding-top: clamp(2rem, 7vw, 4.5rem); }
+
+h1 { margin: 0; font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.25; letter-spacing: -0.03em; }
+.intro { margin: 1rem 0 2rem; max-width: 36rem; color: var(--muted); }
+
+form { padding: 1.25rem; background: var(--paper); border: 1px solid var(--line); border-radius: 0.75rem; }
+label { display: block; margin-bottom: 0.5rem; font-weight: 700; }
+textarea {
+  display: block; width: 100%; padding: 0; resize: vertical;
+  border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 1.125rem;
+}
+textarea::placeholder { color: var(--muted); opacity: 0.75; }
+form:focus-within { border-color: var(--main); box-shadow: 0 0 0 1px var(--main); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.75rem; }
+.hint { margin: 0; color: var(--muted); font-size: 0.875rem; }
+
+button { font: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+#submit {
+  min-height: 2.75rem; padding: 0 1.5rem; border: 0; border-radius: 0.5rem;
+  background: var(--main); color: var(--on-main); font-weight: 700;
+}
+#submit:disabled { opacity: 0.55; cursor: default; }
+
+#examples { display: grid; gap: 0.25rem; margin-top: 1rem; }
+#examples button {
+  padding: 0.5rem 0; border: 0; background: none; color: var(--main);
+  text-align: left; text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 1px;
+}
+
+#steps { margin: 2rem 0 0; padding: 0; list-style: none; color: var(--muted); }
+#steps li { position: relative; padding: 0.25rem 0 0.25rem 1.75rem; }
+#steps li::before { content: "✓"; position: absolute; left: 0.25rem; color: var(--main); font-weight: 700; }
+#steps li.now { color: var(--ink); font-weight: 700; }
+#steps li.now::before {
+  content: ""; top: 0.7rem; left: 0.2rem; width: 0.8rem; height: 0.8rem;
+  border: 2px solid var(--main); border-right-color: transparent; border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+@keyframes turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { #steps li.now::before { animation-duration: 4s; } }
+
+#result { margin-top: 2rem; outline: 0; }
+.message { margin: 0 0 1rem; font-size: 1.25rem; font-weight: 700; line-height: 1.5; white-space: pre-line; }
+article { margin-top: 1rem; padding: 1.5rem 1.25rem; background: var(--paper); border: 1px solid var(--line); border-radius: 0.75rem; }
+article h2 { margin: 0; font-size: 1.1875rem; line-height: 1.4; }
+.org { margin: 0.125rem 0 0; color: var(--muted); font-size: 0.9375rem; }
+.maybe-closed { margin: 0 0 0.375rem; color: var(--warn); font-size: 0.9375rem; font-weight: 700; }
+.reason { margin: 0.875rem 0; }
+dl { margin: 0; display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.5rem 0.75rem; font-size: 0.9375rem; }
+dt { color: var(--muted); }
+dd { margin: 0; white-space: pre-line; }
+dd ul { margin: 0; padding-left: 1.1rem; white-space: normal; }
+mark { padding: 0.1em 0.25em; background: var(--marker); color: var(--on-marker); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.source { display: inline-block; margin-top: 1rem; color: var(--main); font-weight: 700; text-underline-offset: 0.25em; }
+
+footer { margin-top: 3.5rem; padding-top: 1.25rem; padding-bottom: 2.5rem; color: var(--muted); font-size: 0.875rem; }
+footer p { margin: 0 0 0.25rem; }
+
+@media (max-width: 30rem) {
+  dl { grid-template-columns: 1fr; gap: 0; }
+  dd + dt { margin-top: 0.75rem; }
+  #submit { width: 100%; }
+}

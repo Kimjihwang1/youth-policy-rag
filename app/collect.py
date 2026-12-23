@@ -9,6 +9,7 @@
 import argparse
 import json
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -74,9 +75,10 @@ def read_policies(source: str, sample: bool) -> tuple[list[dict], list[str]]:
 
 def load(source: str, sample: bool) -> None:
     policies, odd = read_policies(source, sample)
+    oldest = min(file.stat().st_mtime for file in raw_dir(source, sample).glob("*.json"))
     with connect() as conn:  # with를 정상으로 벗어나면 commit, 오류가 나면 rollback
         init_schema(conn)
-        save_policies(conn, policies)
+        save_policies(conn, policies, collected_at=datetime.fromtimestamp(oldest, timezone.utc))
 
     nationwide = sum(p["regions"] == [NATIONWIDE] for p in policies)
     unknown = sum(not p["regions"] for p in policies)

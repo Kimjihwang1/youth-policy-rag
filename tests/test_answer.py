@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 
 from app import answer as answer_module
-from app.answer import NEED_MORE, NOT_FOUND, RELATED, Review, Reviews, answer, has_unknown_number, is_quoted, to_text
+from app.answer import NEED_MORE, NOT_FOUND, RELATED, Review, Reviews, answer, answer_steps, has_unknown_number, is_quoted, may_show, to_text
 from app.db import connect, init_schema, save_policies
 from app.filter import Person
 from app.normalize import normalize_youthcenter
@@ -81,6 +81,30 @@ def test_딱_맞는_것이_있으면_간접적인_것은_보여_주지_않는다
     assert result.exact and [item.title for item in result.items] == ["뿅뿅 월세 지원"]
 
 
+@pytest.mark.parametrize(
+    "question, jobs, expected",
+    [
+        ("노트북 사는 비용 지원돼?", [], False),
+        ("콘서트 보러 가는 비행기값 지원돼?", ["미취업자"], False),
+        ("면접 때 입을 정장 빌려주는 데 있어?", ["미취업자"], False),
+        ("가게 운영비를 빌리고 싶어", [], True),
+        ("이자 싼 돈 좀 빌리고 싶어", [], True),
+        ("등록금이 부담돼", ["학생"], True),
+        ("신용점수가 낮아서 은행 대출이 안 돼", [], True),
+        ("씨앗 값이 만만치 않아", ["농어업인"], True),
+    ],
+)
+def test_꼭_필요한_일이_아니면_대출을_참고용으로도_보여_주지_않는다(question, jobs, expected):
+    assert may_show(policy(title="햇살론유스"), question, Person(jobs=jobs)) == expected
+    assert may_show(policy(title="물품 대여"), question, Person(jobs=jobs))
+
+
+def test_보여_줄_수_없는_대출만_남으면_못_찾았다고_한다(reply, monkeypatch):
+    monkeypatch.setattr(answer_module, "may_show", lambda *_: False)
+    result = reply([policy(title="뿅뿅 대출")], [review(helps="간접")])
+    assert (result.items, result.message) == ([], NOT_FOUND)
+
+
 def test_찾은_정책이_없으면_못_찾았다고_한다(reply):
     assert reply([], []).message == NOT_FOUND
 
@@ -139,6 +163,13 @@ def test_마감됐을지_모르는_정책은_뒤로_보낸다(conn, reply):
     first, second = policy(source="gov24"), policy("T2", source="gov24", title="다른 지원")
     result = reply([first, second], [review(), review(number=2)])
     assert [item.title for item in result.items] == ["다른 지원", "뿅뿅 월세 지원"]
+
+
+def test_답을_만드는_동안_진행_상황을_알려_준다(conn, reply):
+    reply([policy()], [review()])
+    *steps, last = answer_steps(None, conn, "28살인데 월세가 부담돼", TODAY)
+    assert "28살, 인천 미추홀구, 미취업자" in steps[1] and "공고 1개 읽기" in steps[-1]
+    assert last.exact
 
 
 def test_근거는_띄어쓰기와_기호만_달라도_인정한다():

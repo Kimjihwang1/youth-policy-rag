@@ -19,5 +19,8 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     database_url: str = "postgresql://youth:youth@127.0.0.1:5432/youth_policy"
 
+    # 비용을 막는 장치. 질문 하나에 약 $0.0012이므로 300개면 하루 약 $0.36이다.
+    daily_question_limit: int = 300
+
 
 settings = Settings()

@@ -84,6 +84,12 @@ def find_policies(conn: psycopg.Connection, person: Person, today: date | None =
     ).fetchall()
 
 
+def count_policies(conn: psycopg.Connection, person: Person, today: date | None = None) -> tuple[int, int]:
+    """(전체 공고 수, 조건으로 거르고 남은 수)"""
+    where, params = build_where(person, today)
+    return conn.execute(f"SELECT count(*), count(*) FILTER (WHERE {where}) FROM policies", params).fetchone()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--age", type=int)
@@ -91,8 +97,8 @@ def main() -> None:
     parser.add_argument("--job", action="append", default=[], help="여러 번 쓸 수 있다")
     args = parser.parse_args()
     with connect() as conn:
-        total = conn.execute("SELECT count(*) FROM policies").fetchone()[0]
         rows = find_policies(conn, Person(args.age, args.region, args.job))
+        total, _ = count_policies(conn, Person(args.age, args.region, args.job))
     print(f"전체 {total:,}건 중 {len(rows):,}건이 남았습니다. 그중 10건:")
     for _, _, title, org, regions in rows[:: max(1, len(rows) // 10)][:10]:
         print(f"- {title} ({org}) {regions if len(regions) <= 3 else f'{len(regions)}개 지역'}")

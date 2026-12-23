@@ -1,8 +1,10 @@
 """실제 PostgreSQL로 확인한다. 먼저 docker compose up -d --wait 가 필요하다."""
 
+from datetime import date, datetime, timezone
+
 import pytest
 
-from app.db import connect, init_schema, save_policies
+from app.db import connect, count_question, init_schema, save_policies
 from app.normalize import normalize_gov24
 
 
@@ -39,3 +41,14 @@ def test_두_번_저장해도_한_줄이고_내용은_새것이다(conn):
 def test_pgvector가_동작한다(conn):
     distance = conn.execute("SELECT '[1,0]'::vector <-> '[1,3]'::vector").fetchone()[0]
     assert distance == 3
+
+
+def test_공고를_받은_시각을_저장한다(conn):
+    received = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    save_policies(conn, [policy("이름")], collected_at=received)
+    assert conn.execute("SELECT collected_at FROM policies WHERE source = 'test'").fetchone()[0] == received
+
+
+def test_하루_질문_수를_날짜별로_센다(conn):
+    assert [count_question(conn, date(2000, 1, 1)) for _ in range(3)] == [1, 2, 3]
+    assert count_question(conn, date(2000, 1, 2)) == 1

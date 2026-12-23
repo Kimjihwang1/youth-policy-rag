@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:">
+  <meta name="description" content="나이, 사는 곳, 고민을 적으면 지금 신청할 수 있는 청년 지원 정책을 공고 원문과 함께 찾아 줍니다.">
+  <title>청년 지원 정책 찾기</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23185c4a'/%3E%3Cpath d='M8 12h16M8 20h10' stroke='%23e6f58a' stroke-width='4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>지금 신청할 수 있는<br>청년 지원 정책 찾기</h1>
+    <p class="intro">나이, 사는 곳, 고민을 편하게 적어 주세요. 마감됐거나 조건이 안 맞는 공고를 빼고 찾아서, 공고 원문과 함께 보여 드려요.</p>
+
+    <form id="form">
+      <label for="question">어떤 도움이 필요하세요?</label>
+      <textarea id="question" rows="3" maxlength="300" required
+        placeholder="인천 미추홀구 사는 28살 취준생인데 월세가 부담돼요"></textarea>
+      <div class="actions">
+        <p class="hint">이름, 주민등록번호, 연락처는 적지 마세요.</p>
+        <button id="submit" type="submit">정책 찾기</button>
+      </div>
+    </form>
+
+    <section id="examples" aria-label="질문 예시">
+      <button type="button">인천 미추홀구 사는 28살 취준생인데 월세가 부담돼요</button>
+      <button type="button">대전 사는 25살 대학생인데 자격증 시험 응시료 지원 있어요?</button>
+      <button type="button">부산 사는 31살인데 카페 창업을 준비하고 있어요</button>
+    </section>
+
+    <ol id="steps" aria-live="polite" hidden></ol>
+    <section id="result" aria-live="polite" tabindex="-1" hidden></section>
+  </main>
+
+  <footer>
+    <p id="info"></p>
+    <p>AI가 공고를 읽고 고른 결과라 틀릴 수 있어요. 신청하기 전에 공고를 꼭 확인하세요.</p>
+    <p>질문은 답을 만들려고 OpenAI에 보내고, 이 사이트에는 저장하지 않아요. 비상업 개인 포트폴리오입니다.</p>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
