@@ -51,6 +51,15 @@ def test_한_사람이_너무_많이_물으면_막고_시간이_지나면_푼다
     web.check_limits("1.1.1.1", now=web.WINDOW + 1)
 
 
+def test_주소를_속여도_제한을_피할_수_없다(browser):
+    def ask_as(forged: str) -> int:
+        headers = {"CF-Connecting-IP": "1.1.1.1", "X-Forwarded-For": forged}
+        return browser.post("/api/ask", json={"question": "월세가 부담돼요"}, headers=headers).status_code
+
+    codes = [ask_as(f"9.9.9.{number}") for number in range(web.PER_PERSON + 1)]
+    assert codes == [200] * web.PER_PERSON + [429]
+
+
 def test_하루_질문_수를_넘으면_AI를_부르지_않는다(browser, monkeypatch):
     monkeypatch.setattr(web, "count_question", lambda *_: web.settings.daily_question_limit + 1)
     monkeypatch.setattr(web, "answer_steps", lambda *_: pytest.fail("AI를 불렀다"))

@@ -67,12 +67,21 @@ def info() -> dict:
 
 @app.post("/api/ask")
 def ask(body: Question, request: Request) -> StreamingResponse:
-    check_limits(request.client.host if request.client else "", time.monotonic())
+    check_limits(visitor_address(request), time.monotonic())
     return StreamingResponse(
         stream(request.app.state.client, body.question),
         media_type="application/x-ndjson",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},  # 중간 서버가 모아 두지 않게
     )
+
+
+def visitor_address(request: Request) -> str:
+    """누가 물었는지 구분할 접속 주소.
+
+    배포한 곳에서 X-Forwarded-For는 방문자가 가짜로 적을 수 있어서 제한을 피할 수 있었다.
+    CF-Connecting-IP는 앞단의 Cloudflare가 적고, 방문자가 적어 보내면 거절한다.
+    """
+    return request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "")
 
 
 def check_limits(address: str, now: float) -> None:
