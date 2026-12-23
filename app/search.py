@@ -135,7 +135,7 @@ def main() -> None:
 
     client = make_client()
     person, keywords, search_text = understand(client, args.question)
-    vectors, _ = embed(client, [search_text])
+    vectors, _ = embed(client, [search_text or args.question])
     print(f"이해한 조건: 나이 {person.age}, 지역 {person.region}, 상태 {person.jobs}")
     print(f"검색어: {', '.join(keywords)} / {search_text}\n")
     with connect() as conn:

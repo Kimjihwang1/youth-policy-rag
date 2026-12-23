@@ -12,6 +12,11 @@ def clean(*values: str | None) -> str | None:
     return next((v.strip() for v in values if v and v.strip()), None)
 
 
+def closed_in_title(title: str) -> bool:
+    """신청 기간은 남았는데 제목에 '(접수마감)', '[2026년 마감]'이라고만 적어 둔 정책이 있다."""
+    return bool(re.search(r"(접수|모집|신청)\s*마감|마감\s*[)\]]", title))
+
+
 # ---------- 정부24 ----------
 
 GOV24_JOBS = {
@@ -58,7 +63,7 @@ def normalize_gov24(service: dict, detail: dict, conditions: dict) -> dict:
         else sorted({GOV24_JOBS[c] for c in codes if c in GOV24_JOBS}),
         "audience": [a for a in (service.get("사용자구분") or "").split("||") if a],
         "apply_end": parse_deadline(text("신청기한")),
-        "closed": False,
+        "closed": closed_in_title(service["서비스명"]),
         "condition_codes": codes,
         "raw": {"list": service, "detail": detail, "conditions": conditions},
     }
@@ -117,7 +122,7 @@ def normalize_youthcenter(row: dict) -> dict:
         else sorted({YOUTH_JOBS[c] for c in jobs if c in YOUTH_JOBS}),
         "audience": [],  # 온통청년에는 이 구분이 없다
         "apply_end": last_date(period),
-        "closed": status == YOUTH_CLOSED,
+        "closed": status == YOUTH_CLOSED or closed_in_title(row["plcyNm"]),
         "condition_codes": sorted({*jobs, *split_codes(row.get("earnCndSeCd"))}),
         "raw": row,
     }

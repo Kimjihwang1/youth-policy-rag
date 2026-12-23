@@ -29,7 +29,21 @@ def fake_client(result: Understood | None):
     ],
 )
 def test_실제로_있는_지역만_쓴다(changes, region):
-    assert to_person(answer(**changes)).region == region
+    assert to_person(answer(**changes), "방세가 힘들어").region == region
+
+
+@pytest.mark.parametrize(
+    "question, changes, region",
+    [
+        ("인천 서해구 살아", {"sigungu": None}, "인천 서해구"),  # AI가 새로 생긴 구를 모를 때
+        ("천안 서북구 살아", {"sido": "충남", "sigungu": "서북구"}, "충남 천안시"),
+        ("부산 강서구 살아", {"sido": "부산", "sigungu": None}, "부산 강서구"),  # '서구'도 들어 있다
+        ("인천 남동구에서 부평구로 이사했어", {"sigungu": None}, "인천"),  # 둘 중 어디인지 모른다
+        ("충남에서 살 권리를 부여받고 싶어", {"sido": "충남", "sigungu": None}, "충남"),  # 부여군이 아니다
+    ],
+)
+def test_AI가_놓친_시군구를_질문에서_찾는다(question, changes, region):
+    assert to_person(answer(**changes), question).region == region
 
 
 def test_조건과_검색어를_돌려준다():

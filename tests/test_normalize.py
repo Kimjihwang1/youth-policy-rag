@@ -68,6 +68,14 @@ def test_온통청년_마감과_여러_기간():
     assert periods["apply_end"] == date(2027, 12, 31)
 
 
+@pytest.mark.parametrize(
+    "title, expected",
+    [("청년 컬처페이 (접수마감)", True), ("[2026년 마감][연수구] 난임 지원", True), ("마감재 시공 교육", False), ("청년 월세 지원", False)],
+)
+def test_제목에_마감이라고_적힌_정책은_마감이다(title, expected):
+    assert youth(plcyNm=title)["closed"] is expected
+
+
 def test_처음_보는_코드_값을_찾아낸다():
     assert odd_gov24({"JA0110": 19, "JA0201": "Y", "JA0202": None, "JA0327": "1"}) == ["JA0327='1'"]
     assert odd_youthcenter({"zipCd": "28200,99999", "jobCd": "0013003,0013099"}) == [

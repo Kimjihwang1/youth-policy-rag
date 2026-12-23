@@ -55,12 +55,30 @@ def understand(client: OpenAI, question: str) -> tuple[Person, list[str], str]:
     """(조건, 검색어 목록, 벡터 검색용 문장). 정책을 찾는 질문이 아니면 검색어가 빈 목록이다."""
     result = ask(client, PROMPT, question, Understood)
     keywords = result.keywords if result.wants_policy else []
-    return to_person(result), keywords, result.search_text
+    return to_person(result, question), keywords, result.search_text
 
 
-def to_person(result: Understood) -> Person:
+def to_person(result: Understood, question: str) -> Person:
     """AI가 쓴 지역 이름을 그대로 믿지 않고, 실제로 있는 시군구인지 확인한다."""
     region = result.sido
-    if region and (region, result.sigungu) in SIGUNGU:
-        region = f"{region} {result.sigungu}"
+    if region:
+        sigungu = result.sigungu
+        if (region, sigungu) not in SIGUNGU:
+            sigungu = find_sigungu(question, region, allow_stem=bool(sigungu))
+        if sigungu:
+            region = f"{region} {sigungu}"
     return Person(age=result.age, region=region, jobs=result.jobs)
+
+
+def find_sigungu(question: str, sido: str, allow_stem: bool) -> str | None:
+    """AI가 놓친 시군구를 질문 글에서 찾는다.
+
+    2026년에 새로 생긴 '서해구'를 AI가 모르거나, '천안 서북구'에서 '서북구'만 뽑는 경우가 있다.
+    allow_stem이면 '천안'처럼 '시'를 뺀 이름도 찾는다. 후보가 여럿이면 고르지 않는다.
+    """
+    names = [name for place, name in SIGUNGU if place == sido]
+    found = [name for name in names if name in question]
+    if not found and allow_stem:
+        found = [name for name in names if len(name) >= 3 and name[:-1] in question]
+    found = [name for name in found if not any(name != other and name in other for other in found)]
+    return found[0] if len(found) == 1 else None

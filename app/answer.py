@@ -113,7 +113,7 @@ def answer(client: OpenAI, conn: psycopg.Connection, question: str, today: date 
     if not keywords:
         return Answer(NEED_MORE, person)
 
-    vectors, _ = embed(client, [search_text])
+    vectors, _ = embed(client, [search_text or question])
     policies = search(conn, person, keywords, vectors[0], limit=READ, today=today)
     if not policies:
         return Answer(NOT_FOUND, person)
