@@ -1,119 +1,69 @@
-"""2단계: 정부24 응답 3개를 policies 테이블의 한 줄로 바꾼다."""
+"""2단계: 두 API의 응답을 policies 테이블의 같은 모양으로 바꾼다."""
 
 import re
+from datetime import date, datetime
 
-# 정식 이름 -> 짧은 이름. 바뀌기 전 이름도 데이터에 남아 있을 수 있어 같이 둔다.
-SIDO = {
-    "서울특별시": "서울",
-    "부산광역시": "부산",
-    "대구광역시": "대구",
-    "인천광역시": "인천",
-    "대전광역시": "대전",
-    "울산광역시": "울산",
-    "세종특별자치시": "세종",
-    "경기도": "경기",
-    "강원특별자치도": "강원",
-    "강원도": "강원",
-    "충청북도": "충북",
-    "충청남도": "충남",
-    "전북특별자치도": "전북",
-    "전라북도": "전북",
-    "전남광주통합특별시": "전남광주",
-    "광주광역시": "전남광주",
-    "전라남도": "전남광주",
-    "경상북도": "경북",
-    "경상남도": "경남",
-    "제주특별자치도": "제주",
+from app.regions import CODES, regions_from_codes, regions_from_org
+
+
+def clean(*values: str | None) -> str | None:
+    """앞에서부터 비어 있지 않은 첫 값을 고른다."""
+    return next((v.strip() for v in values if v and v.strip()), None)
+
+
+# ---------- 정부24 ----------
+
+GOV24_JOBS = {
+    "JA0326": "재직자",
+    "JA0327": "미취업자",
+    "JA0313": "농어업인",
+    "JA0314": "농어업인",
+    "JA0315": "농어업인",
+    "JA0316": "농어업인",
+    "JA0317": "학생",
+    "JA0318": "학생",
+    "JA0319": "학생",
+    "JA0320": "학생",
+    "JA1101": "창업자",
+    "JA1102": "자영업자",
+    "JA1103": "자영업자",
 }
+GOV24_NO_JOB_LIMIT = "JA0322"  # '해당사항없음' = 직업을 따지지 않음
 
 
-NATIONWIDE = "전국"
-NATIONWIDE_ORG_TYPES = ("중앙행정기관", "공공기관")
+def normalize_gov24(service: dict, detail: dict, conditions: dict) -> dict:
+    def text(*keys: str) -> str | None:
+        # 상세 응답을 먼저 보고, 비어 있으면 목록 응답을 쓴다.
+        return clean(*(row.get(key) for row in (detail, service) for key in keys))
 
-# '충북문화재단'처럼 줄여 쓴 이름도 찾는다. '광주'는 경기도 광주시와 헷갈려서 뺀다.
-SHORT_NAMES = {short: short for short in SIDO.values() if short != "전남광주"} | {"전남": "전남광주"}
-
-# 이름만으로는 틀리는 기관. 실제 데이터의 추정 결과를 눈으로 보고 적었다.
-ORG_REGIONS = {
-    "광주교통공사": ("전남광주", None),
-    "광주환경공단": ("전남광주", None),
-    "광주신용보증재단": ("전남광주", None),
-    "광주도시관리공사": ("경기", "광주시"),
-    "세종문화회관": ("서울", None),
-}
-
-
-def known_sigungu(services: list[dict]) -> set[tuple[str, str]]:
-    """'시군구' 기관들의 이름에서 (시도, 시군구) 목록을 만든다. 예: ('서울', '용산구')"""
-    pairs = set()
-    for service in services:
-        if service.get("소관기관유형") == "시군구":
-            for full, short in SIDO.items():
-                if service["소관기관명"].startswith(full + " "):
-                    pairs.add((short, service["소관기관명"].split()[1]))
-    return pairs
-
-
-def guess_region(
-    org_name: str | None, org_type: str | None, sigungu: set[tuple[str, str]]
-) -> tuple[str | None, str | None]:
-    """소관기관명으로 (시도, 시군구)를 추정한다. 정부24에는 지역 항목이 없다.
-
-    전국 기관은 ('전국', None), 지역 기관인데 어디인지 모르면 (None, None)이다.
-    둘을 구분해야 모르는 지역의 정책을 전국 정책처럼 보여 주지 않는다.
-    """
-    if org_type in NATIONWIDE_ORG_TYPES:
-        return NATIONWIDE, None
-
-    name = re.sub(r"^(\(재\)|\(사\)|재단법인|사단법인)", "", (org_name or "").strip()).strip()
-
-    if name in ORG_REGIONS:
-        return ORG_REGIONS[name]
-
-    # 1) 시도 정식 이름으로 시작: '인천광역시 남동구', '인천광역시부평구시설관리공단'
-    for full, short in SIDO.items():
-        if name.startswith(full):
-            rest = name[len(full):].strip()
-            inside = {pair for pair in sigungu if pair[0] == short}
-            return find_sigungu(rest, inside) or (short, None)
-
-    # 2) 시군구 정식 이름으로 시작: '용산구시설관리공단'
-    # 3) 시도 줄임말로 시작: '충북문화재단', '부산강서구장학회'
-    # 4) 시군구 줄임말로 시작: '시흥도시공사'
-    full_match = find_sigungu(name, sigungu, allow_stem=False)
-    if full_match:
-        return full_match
-    for word, short in SHORT_NAMES.items():
-        if name.startswith(word):
-            inside = {pair for pair in sigungu if pair[0] == short}
-            rest = name[len(word):].strip()
-            return find_sigungu(rest, inside, allow_stem=False) or (short, None)
-    if name.startswith("광주"):  # 광주광역시인지 경기도 광주시인지 알 수 없다
-        return None, None
-    return find_sigungu(name, sigungu) or (None, None)
+    codes = sorted(k for k, v in conditions.items() if k.startswith("JA") and v == "Y")
+    return {
+        "source": "gov24",
+        "source_id": service["서비스ID"],
+        "title": service["서비스명"].strip(),
+        "summary": text("서비스목적", "서비스목적요약"),
+        "target": text("지원대상"),
+        "criteria": text("선정기준"),
+        "benefit": text("지원내용"),
+        "how_to_apply": text("신청방법"),
+        "deadline": text("신청기한"),
+        "url": text("상세조회URL"),
+        "org_name": text("소관기관명"),
+        "regions": regions_from_org(text("소관기관명"), service.get("소관기관유형")),
+        "age_min": conditions.get("JA0110"),
+        "age_max": conditions.get("JA0111"),
+        "job_statuses": []
+        if GOV24_NO_JOB_LIMIT in codes
+        else sorted({GOV24_JOBS[c] for c in codes if c in GOV24_JOBS}),
+        "apply_end": None,  # 신청기한이 자유 문장이라 날짜를 뽑지 않았다
+        "closed": False,
+        "condition_codes": codes,
+        "raw": {"list": service, "detail": detail, "conditions": conditions},
+    }
 
 
-def find_sigungu(
-    name: str, candidates: set[tuple[str, str]], allow_stem: bool = True
-) -> tuple[str, str] | None:
-    """이름이 시군구로 시작하면 돌려준다. '중구'처럼 여러 곳에 있으면 고르지 않는다."""
-    found = {pair for pair in candidates if name.startswith(pair[1])}
-    if not found and allow_stem:
-        found = {p for p in candidates if len(p[1]) >= 3 and name.startswith(p[1][:-1])}
-    return found.pop() if len(found) == 1 else None
-
-
-def to_int(value) -> int | None:
-    return None if value in (None, "") else int(value)
-
-
-def on_codes(conditions: dict) -> list[str]:
-    """'Y'로 표시된 지원조건 코드만 모은다."""
-    return sorted(k for k, v in conditions.items() if k.startswith("JA") and v == "Y")
-
-
-def unexpected_codes(conditions: dict) -> list[str]:
-    """Y/N/빈 값이 아닌 코드. 문서에 값 형식이 없어서, 짐작이 틀리면 여기서 드러난다."""
+def odd_gov24(conditions: dict) -> list[str]:
+    """Y/N/빈 값이 아닌 코드. 값 형식이 바뀌면 여기서 드러난다."""
     ages = ("JA0110", "JA0111")
     return [
         f"{k}={v!r}"
@@ -122,36 +72,72 @@ def unexpected_codes(conditions: dict) -> list[str]:
     ]
 
 
-def normalize(
-    service: dict, detail: dict, conditions: dict, sigungu: set[tuple[str, str]]
-) -> dict:
-    def text(*keys: str) -> str | None:
-        # 상세 응답을 먼저 보고, 비어 있으면 목록 응답을 쓴다.
-        for row in (detail, service):
-            for key in keys:
-                value = (row.get(key) or "").strip()
-                if value:
-                    return value
-        return None
+# ---------- 온통청년 ----------
 
-    org_name = text("소관기관명")
-    region_sido, region_sigungu = guess_region(org_name, service.get("소관기관유형"), sigungu)
+# 이름은 온통청년 검색 화면에 나온 것과 같다.
+YOUTH_JOBS = {
+    "0013001": "재직자",
+    "0013002": "자영업자",
+    "0013003": "미취업자",
+    "0013004": "프리랜서",
+    "0013005": "일용근로자",
+    "0013006": "창업자",
+    "0013007": "단기근로자",
+    "0013008": "농어업인",
+}
+YOUTH_NO_JOB_LIMIT = {"0013009", "0013010"}  # 기타, 제한없음. '기타'는 누구를 뺄지 알 수 없다
+YOUTH_ALWAYS_OPEN = "0057002"
+YOUTH_CLOSED = "0057003"
+YOUTH_PAGE = "https://www.youthcenter.go.kr/youthPolicy/ythPlcyTotalSearch/ythPlcyDetail/"
+
+
+def normalize_youthcenter(row: dict) -> dict:
+    jobs = split_codes(row.get("jobCd"))
+    period = clean(row.get("aplyYmd"))
+    status = row.get("aplyPrdSeCd")
     return {
-        "source": "gov24",
-        "source_id": service["서비스ID"],
-        "title": service["서비스명"],
-        "summary": text("서비스목적", "서비스목적요약"),
-        "target": text("지원대상"),
-        "criteria": text("선정기준"),
-        "benefit": text("지원내용"),
-        "how_to_apply": text("신청방법"),
-        "deadline": text("신청기한"),
-        "url": text("상세조회URL"),
-        "org_name": org_name,
-        "region_sido": region_sido,
-        "region_sigungu": region_sigungu,
-        "age_min": to_int(conditions.get("JA0110")),
-        "age_max": to_int(conditions.get("JA0111")),
-        "condition_codes": on_codes(conditions),
-        "raw": {"list": service, "detail": detail, "conditions": conditions},
+        "source": "youthcenter",
+        "source_id": row["plcyNo"],
+        "title": row["plcyNm"].strip(),
+        "summary": clean(row.get("plcyExplnCn")),
+        "target": clean(row.get("addAplyQlfcCndCn")),
+        "criteria": clean(row.get("earnEtcCn")),
+        "benefit": clean(row.get("plcySprtCn")),
+        "how_to_apply": clean(row.get("plcyAplyMthdCn")),
+        "deadline": period or {YOUTH_ALWAYS_OPEN: "상시", YOUTH_CLOSED: "마감"}.get(status),
+        "url": YOUTH_PAGE + row["plcyNo"],
+        "org_name": clean(row.get("sprvsnInstCdNm")),
+        "regions": regions_from_codes(split_codes(row.get("zipCd"))),
+        "age_min": age(row.get("sprtTrgtMinAge")),
+        "age_max": age(row.get("sprtTrgtMaxAge")),
+        "job_statuses": []
+        if YOUTH_NO_JOB_LIMIT & set(jobs)
+        else sorted({YOUTH_JOBS[c] for c in jobs if c in YOUTH_JOBS}),
+        "apply_end": last_date(period),
+        "closed": status == YOUTH_CLOSED,
+        "condition_codes": sorted({*jobs, *split_codes(row.get("earnCndSeCd"))}),
+        "raw": row,
     }
+
+
+def odd_youthcenter(row: dict) -> list[str]:
+    """표에 없는 지역 코드와 취업 상태 코드."""
+    known_jobs = YOUTH_JOBS.keys() | YOUTH_NO_JOB_LIMIT
+    return [f"지역 {c}" for c in split_codes(row.get("zipCd")) if c not in CODES] + [
+        f"취업 {c}" for c in split_codes(row.get("jobCd")) if c not in known_jobs
+    ]
+
+
+def split_codes(value: str | None) -> list[str]:
+    return [code.strip() for code in (value or "").split(",") if code.strip()]
+
+
+def age(value: str | None) -> int | None:
+    """0은 '제한 없음'이다. 원본의 연령제한 여부(Y/N)는 나이와 안 맞는 정책이 많아 쓰지 않는다."""
+    return int(value) or None if value and value.strip() else None
+
+
+def last_date(period: str | None) -> date | None:
+    """'20260119 ~ 20260209' -> 2026-02-09. 기간이 여러 개면 가장 늦은 날."""
+    days = re.findall(r"\d{8}", period or "")
+    return datetime.strptime(max(days), "%Y%m%d").date() if days else None

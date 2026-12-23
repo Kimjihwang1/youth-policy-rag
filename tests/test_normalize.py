@@ -1,74 +1,75 @@
+from datetime import date
+
 import pytest
 
-from app.normalize import guess_region, known_sigungu, normalize, unexpected_codes
-
-
-SIGUNGU = {
-    ("인천", "남동구"), ("인천", "부평구"), ("인천", "중구"), ("서울", "중구"),
-    ("서울", "용산구"), ("경기", "시흥시"), ("경기", "광주시"), ("전남광주", "영암군"),
-    ("부산", "강서구"), ("서울", "강서구"),
-}
-
-
-@pytest.mark.parametrize(
-    "org_name, org_type, expected",
-    [
-        ("인천광역시", "광역시도", ("인천", None)),
-        ("인천광역시 남동구", "시군구", ("인천", "남동구")),
-        ("인천광역시 중구", "시군구", ("인천", "중구")),
-        ("인천광역시부평구시설관리공단", "지방공기업", ("인천", "부평구")),
-        ("인천광역시교육청", "교육청", ("인천", None)),
-        ("전남광주통합특별시 영암군", "시군구", ("전남광주", "영암군")),
-        ("전라북도", "광역시도", ("전북", None)),
-        ("용산구시설관리공단", "지방공기업", ("서울", "용산구")),
-        ("시흥도시공사", "지방공기업", ("경기", "시흥시")),
-        ("(재)충북문화재단", "지방출자_출연기관", ("충북", None)),
-        ("광주시문화재단", "지방출자_출연기관", ("경기", "광주시")),
-        ("부산강서구장학회", "지방출자_출연기관", ("부산", "강서구")),
-        ("광주교통공사", "지방공기업", ("전남광주", None)),
-        ("광주어떤재단", "지방출자_출연기관", (None, None)),  # 어느 광주인지 모른다
-        ("재단법인세종문화회관", "지방출자_출연기관", ("서울", None)),
-        ("고용노동부", "중앙행정기관", ("전국", None)),
-        ("서울올림픽기념국민체육진흥공단", "공공기관", ("전국", None)),
-        ("중구문화재단", "지방출자_출연기관", (None, None)),  # 서울에도 인천에도 있다
-        (None, None, (None, None)),
-    ],
+from app.normalize import (
+    normalize_gov24, normalize_youthcenter, odd_gov24, odd_youthcenter,
 )
-def test_기관명으로_지역을_추정한다(org_name, org_type, expected):
-    assert guess_region(org_name, org_type, SIGUNGU) == expected
 
 
-def test_시군구_목록은_시군구_기관에서만_만든다():
-    services = [
-        {"소관기관명": "인천광역시 남동구", "소관기관유형": "시군구"},
-        {"소관기관명": "인천광역시 무슨재단", "소관기관유형": "지방출자_출연기관"},
-    ]
-    assert known_sigungu(services) == {("인천", "남동구")}
-
-
-def test_세_응답을_한_줄로_합친다():
-    policy = normalize(
+def test_정부24_세_응답을_한_줄로_합친다():
+    policy = normalize_gov24(
         {"서비스ID": "A1", "서비스명": "청년 월세", "소관기관명": "인천광역시",
          "지원내용": "짧은 설명", "상세조회URL": "https://example.com/A1"},
         {"지원내용": "자세한 설명", "신청방법": " "},
         {"JA0110": 19, "JA0111": 34, "JA0327": "Y", "JA0201": "Y", "JA0326": None},
-        SIGUNGU,
     )
     assert policy["benefit"] == "자세한 설명"
     assert policy["how_to_apply"] is None
     assert (policy["age_min"], policy["age_max"]) == (19, 34)
     assert policy["condition_codes"] == ["JA0201", "JA0327"]
-    assert policy["region_sido"] == "인천"
-    assert policy["url"] == "https://example.com/A1"
+    assert policy["job_statuses"] == ["미취업자"]
+    assert policy["regions"] == ["인천"]
 
 
-def test_조건이_없으면_None으로_둔다():
-    policy = normalize({"서비스ID": "A1", "서비스명": "이름"}, {}, {}, SIGUNGU)
-    assert policy["age_min"] is None
-    assert policy["age_max"] is None
-    assert policy["condition_codes"] == []
+@pytest.mark.parametrize(
+    "conditions, expected",
+    [
+        ({}, []),
+        ({"JA0313": "Y", "JA0314": "Y"}, ["농어업인"]),
+        ({"JA0322": "Y", "JA0313": "Y"}, []),  # '해당사항없음'이면 직업 제한이 없다
+    ],
+)
+def test_정부24_취업_상태(conditions, expected):
+    policy = normalize_gov24({"서비스ID": "A1", "서비스명": "이름"}, {}, conditions)
+    assert policy["job_statuses"] == expected
 
 
-def test_예상_못_한_코드_값을_찾아낸다():
-    row = {"서비스ID": "A1", "JA0110": 19, "JA0201": "Y", "JA0202": None, "JA0327": "1"}
-    assert unexpected_codes(row) == ["JA0327='1'"]
+def youth(**changes) -> dict:
+    row = {"plcyNo": "Y1", "plcyNm": "청년 정책", "zipCd": "28200", "jobCd": "0013003",
+           "earnCndSeCd": "0043001", "sprtTrgtMinAge": "19", "sprtTrgtMaxAge": "39",
+           "aplyPrdSeCd": "0057001", "aplyYmd": "20260119 ~ 20260209"}
+    return normalize_youthcenter(row | changes)
+
+
+def test_온통청년_정책을_정리한다():
+    policy = youth()
+    assert policy["regions"] == ["인천 남동구"]
+    assert (policy["age_min"], policy["age_max"]) == (19, 39)
+    assert policy["job_statuses"] == ["미취업자"]
+    assert policy["apply_end"] == date(2026, 2, 9)
+    assert policy["closed"] is False
+    assert policy["url"].endswith("/ythPlcyDetail/Y1")
+
+
+def test_온통청년_나이_0은_제한_없음이다():
+    policy = youth(sprtTrgtMinAge="0", sprtTrgtMaxAge="39")
+    assert (policy["age_min"], policy["age_max"]) == (None, 39)
+
+
+@pytest.mark.parametrize("jobs", ["0013010", "0013001,0013009"])
+def test_온통청년_제한없음과_기타는_아무도_빼지_않는다(jobs):
+    assert youth(jobCd=jobs)["job_statuses"] == []
+
+
+def test_온통청년_마감과_여러_기간():
+    assert youth(aplyPrdSeCd="0057003", aplyYmd="")["closed"] is True
+    periods = youth(aplyYmd="20260101 ~ 20261231\\N20270101 ~ 20271231")
+    assert periods["apply_end"] == date(2027, 12, 31)
+
+
+def test_처음_보는_코드_값을_찾아낸다():
+    assert odd_gov24({"JA0110": 19, "JA0201": "Y", "JA0202": None, "JA0327": "1"}) == ["JA0327='1'"]
+    assert odd_youthcenter({"zipCd": "28200,99999", "jobCd": "0013003,0013099"}) == [
+        "지역 99999", "취업 0013099",
+    ]

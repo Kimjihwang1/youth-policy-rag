@@ -3,15 +3,16 @@
 import httpx
 import pytest
 
-from app import gov24
-from app.gov24 import Gov24Error, fetch_all
+from app import api
+from app.api import ApiError
+from app.gov24 import fetch_all
 
 KEY = "secret+key=="
 
 
 @pytest.fixture(autouse=True)
 def no_sleep(monkeypatch):
-    monkeypatch.setattr(gov24.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(api.time, "sleep", lambda seconds: None)
 
 
 def client_with(handler) -> httpx.Client:
@@ -40,7 +41,7 @@ def test_샘플은_한_쪽만_받는다():
 
 
 def test_덜_받았으면_오류를_낸다():
-    with pytest.raises(Gov24Error, match="5건 중 3건"):
+    with pytest.raises(ApiError, match="5건 중 3건"):
         fetch_all(client_with(paged(5, available=3)), "serviceList", KEY, per_page=3)
 
 
@@ -62,7 +63,7 @@ def test_키가_틀리면_바로_멈추고_키를_노출하지_않는다():
         calls.append(1)
         return httpx.Response(401)
 
-    with pytest.raises(Gov24Error) as caught:
+    with pytest.raises(ApiError) as caught:
         fetch_all(client_with(handler), "serviceList", KEY)
     assert len(calls) == 1
     assert "401" in str(caught.value)

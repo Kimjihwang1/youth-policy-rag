@@ -2,8 +2,8 @@
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE IF NOT EXISTS policies (
-    source          TEXT NOT NULL,          -- 'gov24', 나중에 'youthcenter'
-    source_id       TEXT NOT NULL,          -- 원본의 서비스ID
+    source          TEXT NOT NULL,          -- 'gov24' 또는 'youthcenter'
+    source_id       TEXT NOT NULL,          -- 원본의 정책 번호
 
     -- 검색과 답변에 쓰는 글
     title           TEXT NOT NULL,
@@ -16,12 +16,14 @@ CREATE TABLE IF NOT EXISTS policies (
     url             TEXT,                   -- 답변에 붙일 출처 링크
     org_name        TEXT,
 
-    -- SQL로 거르는 조건. NULL은 "원본에 조건이 안 적혀 있음"이라는 뜻이다
-    region_sido     TEXT,                   -- '인천' 또는 '전국'. 기관명으로 추정한 값. NULL은 모름
-    region_sigungu  TEXT,                   -- '남동구'
+    -- SQL로 거르는 조건. 나이가 NULL이면 제한이 없거나 안 적힌 것이다
+    regions         TEXT[] NOT NULL DEFAULT '{}',  -- {전국}, {인천}, {인천 남동구,경기 부천시}. 비면 모름
     age_min         INTEGER,
     age_max         INTEGER,
-    condition_codes TEXT[] NOT NULL DEFAULT '{}',  -- 해당하는 지원조건 코드. 예: {JA0201,JA0327}
+    job_statuses    TEXT[] NOT NULL DEFAULT '{}',  -- {미취업자,재직자}. 비면 제한이 없거나 안 적힘
+    apply_end       DATE,                   -- 신청 마감일. 모르면 NULL
+    closed          BOOLEAN NOT NULL DEFAULT false,  -- 원본에 '마감'이라고 표시된 것
+    condition_codes TEXT[] NOT NULL DEFAULT '{}',  -- 원본의 조건 코드. 예: {JA0201,JA0327}
 
     raw             JSONB NOT NULL,         -- 원본 응답 전체
     collected_at    TIMESTAMPTZ NOT NULL DEFAULT now(),

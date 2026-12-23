@@ -3,7 +3,7 @@
 import pytest
 
 from app.db import connect, init_schema, save_policies
-from app.normalize import normalize
+from app.normalize import normalize_gov24
 
 
 @pytest.fixture
@@ -18,11 +18,10 @@ def conn():
 
 
 def policy(title: str) -> dict:
-    row = normalize(
+    row = normalize_gov24(
         {"서비스ID": "T1", "서비스명": title, "소관기관명": "인천광역시 남동구"},
         {},
         {"JA0110": 19, "JA0111": 34, "JA0327": "Y"},
-        {("인천", "남동구")},
     )
     return {**row, "source": "test"}
 
@@ -31,10 +30,10 @@ def test_두_번_저장해도_한_줄이고_내용은_새것이다(conn):
     save_policies(conn, [policy("옛 이름")])
     save_policies(conn, [policy("새 이름")])
     rows = conn.execute(
-        "SELECT title, region_sido, age_min, condition_codes, raw->'list'->>'서비스ID'"
+        "SELECT title, regions, age_min, job_statuses, raw->'list'->>'서비스ID'"
         " FROM policies WHERE source = 'test'"
     ).fetchall()
-    assert rows == [("새 이름", "인천", 19, ["JA0327"], "T1")]
+    assert rows == [("새 이름", ["인천 남동구"], 19, ["미취업자"], "T1")]
 
 
 def test_pgvector가_동작한다(conn):
