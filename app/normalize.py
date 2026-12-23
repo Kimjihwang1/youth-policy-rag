@@ -3,6 +3,7 @@
 import re
 from datetime import date, datetime
 
+from app.deadline import parse_deadline
 from app.regions import CODES, regions_from_codes, regions_from_org
 
 
@@ -55,7 +56,8 @@ def normalize_gov24(service: dict, detail: dict, conditions: dict) -> dict:
         "job_statuses": []
         if GOV24_NO_JOB_LIMIT in codes
         else sorted({GOV24_JOBS[c] for c in codes if c in GOV24_JOBS}),
-        "apply_end": None,  # 신청기한이 자유 문장이라 날짜를 뽑지 않았다
+        "audience": [a for a in (service.get("사용자구분") or "").split("||") if a],
+        "apply_end": parse_deadline(text("신청기한")),
         "closed": False,
         "condition_codes": codes,
         "raw": {"list": service, "detail": detail, "conditions": conditions},
@@ -113,6 +115,7 @@ def normalize_youthcenter(row: dict) -> dict:
         "job_statuses": []
         if YOUTH_NO_JOB_LIMIT & set(jobs)
         else sorted({YOUTH_JOBS[c] for c in jobs if c in YOUTH_JOBS}),
+        "audience": [],  # 온통청년에는 이 구분이 없다
         "apply_end": last_date(period),
         "closed": status == YOUTH_CLOSED,
         "condition_codes": sorted({*jobs, *split_codes(row.get("earnCndSeCd"))}),

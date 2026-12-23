@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS policies (
     age_min         INTEGER,
     age_max         INTEGER,
     job_statuses    TEXT[] NOT NULL DEFAULT '{}',  -- {미취업자,재직자}. 비면 제한이 없거나 안 적힘
+    audience        TEXT[] NOT NULL DEFAULT '{}',  -- {개인}, {법인/시설/단체}. 비면 안 적힘
     apply_end       DATE,                   -- 신청 마감일. 모르면 NULL
     closed          BOOLEAN NOT NULL DEFAULT false,  -- 원본에 '마감'이라고 표시된 것
     condition_codes TEXT[] NOT NULL DEFAULT '{}',  -- 원본의 조건 코드. 예: {JA0201,JA0327}

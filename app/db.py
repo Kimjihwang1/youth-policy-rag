@@ -8,7 +8,7 @@ from app.config import ROOT, settings
 COLUMNS = (
     "source", "source_id", "title", "summary", "target", "criteria", "benefit",
     "how_to_apply", "deadline", "url", "org_name", "regions", "age_min", "age_max",
-    "job_statuses", "apply_end", "closed", "condition_codes", "raw",
+    "job_statuses", "audience", "apply_end", "closed", "condition_codes", "raw",
 )
 
 # 같은 정책이 이미 있으면 새 내용으로 덮어쓴다. 그래서 몇 번을 돌려도 중복이 안 생긴다.
