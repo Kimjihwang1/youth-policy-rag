@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- GitHub Pages에 올리는 안내 페이지. 사이트가 있는 무료 서버는 15분 동안 아무도 안 쓰면 꺼진다.
+     이 페이지는 꺼지지 않으므로 먼저 열리고, 서버를 깨운 뒤 사이트로 넘긴다. -->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="나이, 사는 곳, 고민을 적으면 지금 신청할 수 있는 청년 지원 정책을 공고 원문과 함께 찾아 줍니다.">
+  <title>청년 지원 정책 찾기</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23185c4a'/%3E%3Cpath d='M8 12h16M8 20h10' stroke='%23e6f58a' stroke-width='4'/%3E%3C/svg%3E">
+  <style>
+    :root { color-scheme: light dark; --page: #f3f5f3; --ink: #17231e; --muted: #59675f; --line: #d3dbd5; --main: #185c4a; }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #121815; --ink: #e8eeea; --muted: #a0afa7; --line: #35423b; --main: #7fd1b6; }
+    }
+    body {
+      margin: 0; background: var(--page); color: var(--ink); word-break: keep-all;
+      font: 1rem/1.65 Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+    main { max-width: 43rem; margin: 0 auto; padding: clamp(2rem, 7vw, 4.5rem) 1.25rem 2.5rem; }
+    h1 { margin: 0 0 1.5rem; font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.25; letter-spacing: -0.03em; }
+    #status { margin: 0; font-size: 1.25rem; font-weight: 700; }
+    #detail { margin: 0.25rem 0 0; color: var(--muted); }
+    a { color: var(--main); text-underline-offset: 0.25em; }
+    figure { margin: 2.5rem 0 0; }
+    figcaption { margin-bottom: 0.5rem; color: var(--muted); font-size: 0.9375rem; }
+    img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 0.75rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>청년 지원 정책 찾기</h1>
+    <p id="status" role="status">서버를 켜고 있어요</p>
+    <p id="detail">1분쯤 걸릴 수 있고, 켜지면 사이트로 자동으로 넘어가요. <span id="seconds"></span></p>
+    <noscript><p><a href="https://youth-policy-rag.onrender.com/">사이트로 가기</a></p></noscript>
+    <figure>
+      <figcaption>답변 예시 화면이에요. 질문은 사이트로 넘어간 뒤에 할 수 있어요.</figcaption>
+      <img src="answer.png" alt="사이트에서 질문하고 받은 답변 화면">
+    </figure>
+  </main>
+  <script>
+    const SITE = "https://youth-policy-rag.onrender.com/";
+    const WAITS = [5, 10, 15, 20];  // 실패하면 쉬는 시간(초). 자주 부르면 서버 회사가 막아서 점점 늘린다
+    const GIVE_UP = 240;            // 이만큼(초) 지나도 안 켜지면 멈추고 알린다
+
+    const started = Date.now();
+    const elapsed = () => Math.round((Date.now() - started) / 1000);
+    const show = (id, text) => { document.getElementById(id).textContent = text; };
+
+    // 사이트가 진짜로 대답할 때만 true. 켜지는 중에 오는 오류 응답은 false다
+    async function awake() {
+      try {
+        return (await fetch(SITE + "api/info", { cache: "no-store", signal: AbortSignal.timeout(90000) })).ok;
+      } catch {
+        return false;
+      }
+    }
+
+    async function wake() {
+      const clock = setInterval(() => show("seconds", `${elapsed()}초 지났어요.`), 1000);
+      for (let tries = 0; elapsed() < GIVE_UP; tries++) {
+        if (await awake()) return location.replace(SITE);
+        await new Promise((next) => setTimeout(next, WAITS[Math.min(tries, WAITS.length - 1)] * 1000));
+      }
+      clearInterval(clock);
+      show("status", "지금은 서버가 켜지지 않아요");
+      show("detail", "몇 분 뒤에 이 페이지를 다시 열어 주세요.");
+    }
+
+    wake();
+  </script>
+</body>
+</html>

@@ -17,7 +17,7 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from openai import OpenAI
@@ -55,8 +55,12 @@ class Question(BaseModel):
 
 
 @app.get("/api/info")
-def info() -> dict:
-    """화면 아래에 적을 공고 수와 받은 날. 두 사이트를 받은 날이 다르면 더 오래된 쪽을 적는다."""
+def info(response: Response) -> dict:
+    """화면 아래에 적을 공고 수와 받은 날. 두 사이트를 받은 날이 다르면 더 오래된 쪽을 적는다.
+
+    다른 주소에 있는 안내 페이지(docs/index.html)도 이 응답을 읽어 서버가 켜졌는지 확인한다.
+    """
+    response.headers["Access-Control-Allow-Origin"] = "*"  # 공개해도 되는 정보라 어디서든 읽게 둔다
     with connect() as conn:
         count, collected = conn.execute(
             "SELECT sum(n), min(latest) FROM (SELECT count(*) n, max(collected_at) latest"

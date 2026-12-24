@@ -83,4 +83,6 @@ def test_화면과_공고_정보를_보낸다(browser):
     with connect() as conn:
         init_schema(conn)  # 처음 받아 DB가 비어 있어도 테스트가 되게
     assert "청년 지원 정책 찾기" in browser.get("/").text
-    assert set(browser.get("/api/info").json()) == {"policies", "collected"}
+    info = browser.get("/api/info")
+    assert set(info.json()) == {"policies", "collected"}
+    assert info.headers["Access-Control-Allow-Origin"] == "*"  # 안내 페이지가 읽을 수 있어야 한다

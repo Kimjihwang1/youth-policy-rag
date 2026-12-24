@@ -2,7 +2,7 @@
 
 나이, 사는 곳, 고민을 적으면 **마감됐거나 조건이 안 맞는 공고를 빼고**, 받을 만한 정책을 공고 원문과 함께 보여 주는 RAG 서비스입니다. 맞는 정책이 없으면 못 찾았다고 답합니다.
 
-**[사이트 열기](https://youth-policy-rag.onrender.com)** (무료 서버라 한동안 쓰지 않으면 처음 열 때 1분쯤 걸립니다)
+**[사이트 열기](https://kimjihwang1.github.io/youth-policy-rag/)** (무료 서버가 꺼져 있으면 안내 페이지가 켠 뒤 사이트로 넘깁니다. 1분쯤 걸릴 수 있습니다)
 
 <img src="docs/answer.png" width="560" alt="인천 사는 28살 취준생이 면접 도움을 묻자 정책 2개를 공고 원문, 신청 기간, 확인할 점과 함께 보여 주는 화면">
 
@@ -106,7 +106,7 @@ python -m evals.final_test 결과파일.json    # 질문 100개 시험 (OpenAI �
 
 ## 기술과 구조
 
-Python, FastAPI, PostgreSQL + pgvector, OpenAI(gpt-6-luna, text-embedding-3-small), Docker, pytest. 서버는 Render, DB는 Neon에 배포했습니다.
+Python, FastAPI, PostgreSQL + pgvector, OpenAI(gpt-6-luna, text-embedding-3-small), Docker, pytest. 서버는 Render, DB는 Neon, 안내 페이지는 GitHub Pages에 배포했습니다.
 
 | 파일 | 하는 일 |
 |---|---|
@@ -116,6 +116,7 @@ Python, FastAPI, PostgreSQL + pgvector, OpenAI(gpt-6-luna, text-embedding-3-smal
 | [app/search.py](app/search.py) | 키워드 검색과 벡터 검색을 합치기 |
 | [app/answer.py](app/answer.py) | 공고를 읽고 답하기, 근거 확인하기 |
 | [app/web.py](app/web.py), [app/static](app/static) | 서버와 화면, 사용 횟수 제한 |
+| [docs/index.html](docs/index.html) | 꺼진 서버를 켜고 사이트로 넘기는 안내 페이지 |
 | [evals](evals) | 시험 질문, 채점 코드, 결과 |
 
 ## 데이터
